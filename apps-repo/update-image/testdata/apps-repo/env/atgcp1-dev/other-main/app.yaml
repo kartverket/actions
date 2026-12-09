@@ -1,0 +1,12 @@
+apiVersion: skiperator.kartverket.no/v1alpha1
+kind: Application
+metadata:
+  name: other
+spec:
+  # Images that merely look like my-app must NOT be touched
+  image: ghcr.io/kartverket/my-app-worker:v9
+  env:
+    - name: SIDECAR
+      value: ghcr.io/other/ghcr.io/kartverket/my-app:v9
+    - name: PROXY
+      value: ghcr.io/kartverket/my-app-proxy@sha256:1111111111111111111111111111111111111111111111111111111111111111

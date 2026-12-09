@@ -1,0 +1,32 @@
+name: test-update-image
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'apps-repo/**'
+      - '.github/workflows/test-update-image.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps-repo/**'
+      - '.github/workflows/test-update-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs replace-image.sh and update.sh against a throwaway local git remote.
+  # Octo STS and pull-request mode need GitHub and are not exercised here.
+  scripts:
+    name: 'update-image: scripts'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run tests
+        run: ./apps-repo/update-image/test.sh
+
+      - name: Shellcheck
+        run: shellcheck apps-repo/update-image/*.sh
