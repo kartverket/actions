@@ -1,0 +1,170 @@
+name: 'Update apps-repo image'
+description: |
+  Updates the container image reference (tag and/or digest) in a team's
+  apps-repo after the application repo has built and pushed a new image.
+
+  The action clones the apps-repo, rewrites every reference to `image` in the
+  given `files` (YAML and Jsonnet are both supported, e.g. `spec.image` of a
+  Skiperator `Application`, or `application.new(...)` from ArgoKit v2), and either pushes the change to the target branch
+  or opens a pull request. Argo CD then rolls the new image out.
+
+  Authentication to the apps-repo uses Octo STS: the workflow's OIDC token is
+  exchanged for a short-lived GitHub token that is scoped by a trust policy in
+  the apps-repo (`.github/chainguard/<identity>.sts.yaml`). The calling job
+  needs `permissions: id-token: write`. Alternatively, pass a ready-made
+  `token`.
+
+inputs:
+  apps-repo:
+    description: |
+      The apps-repo to update, as `owner/repo`, e.g. `kartverket/my-team-apps`.
+    required: true
+  image:
+    description: |
+      Image name without tag or digest, e.g. `ghcr.io/kartverket/my-app`. All
+      references to this exact image in `files` are updated.
+    required: true
+  tag:
+    description: |
+      New image tag, e.g. the git sha or version the image was tagged with.
+      At least one of `tag` and `digest` is required. When both are given the
+      reference is written as `image:tag@digest`.
+    required: false
+    default: ''
+  digest:
+    description: |
+      New image digest (`sha256:<hex>`), e.g. the `digest` output of
+      `docker/build-push-action`. Pinning by digest is recommended since tags
+      are mutable.
+    required: false
+    default: ''
+  files:
+    description: |
+      Newline-separated list of files, or globs (`**` is supported), relative to
+      the root of the apps-repo, that contain the image reference. Example:
+      `env/atgcp1-dev/my-app-main/app.yaml`. Must stay inside the apps-repo.
+    required: true
+  branch:
+    description: |
+      Branch in the apps-repo to update (`mode: push`), or to base the pull
+      request on (`mode: pull-request`).
+    required: false
+    default: 'main'
+  mode:
+    description: |
+      `push` (default) commits directly to `branch`. `pull-request` pushes a
+      separate branch and opens a pull request against `branch`, for apps-repos
+      with branch protection or where changes must be reviewed.
+    required: false
+    default: 'push'
+  identity:
+    description: |
+      Name of the Octo STS trust policy in the apps-repo
+      (`.github/chainguard/<identity>.sts.yaml`) that allows this repo to write
+      to it. Required unless `token` is set.
+    required: false
+    default: ''
+  token:
+    description: |
+      A GitHub token with `contents: write` (and `pull_requests: write` for
+      `mode: pull-request`) on the apps-repo. When set, Octo STS is skipped and
+      `identity` is ignored.
+    required: false
+    default: ''
+  commit-message:
+    description: |
+      Commit message and pull request title. Defaults to
+      `Update <image name> to <tag or digest>`.
+    required: false
+    default: ''
+  pr-branch:
+    description: |
+      Branch name used for `mode: pull-request`. Defaults to
+      `update-image/<image name>-<tag or digest>`.
+    required: false
+    default: ''
+  fail-on-no-match:
+    description: |
+      If `'true'` (default) the action fails when none of the `files` contain a
+      reference to `image`, which usually means a wrong path or image name. Set
+      to `'false'` to only warn.
+    required: false
+    default: 'true'
+  commit-user-name:
+    description: 'Git author/committer name for the commit in the apps-repo.'
+    required: false
+    default: 'github-actions[bot]'
+  commit-user-email:
+    description: 'Git author/committer email for the commit in the apps-repo.'
+    required: false
+    default: '41898282+github-actions[bot]@users.noreply.github.com'
+
+outputs:
+  changed:
+    description: |
+      `'true'` if a commit was created, `'false'` if the apps-repo already
+      referenced the image (or nothing matched and `fail-on-no-match` is off).
+    value: ${{ steps.update.outputs.changed }}
+  commit-sha:
+    description: 'SHA of the commit in the apps-repo.'
+    value: ${{ steps.update.outputs.commit-sha }}
+  pull-request-url:
+    description: 'URL of the pull request. Only set for `mode: pull-request`.'
+    value: ${{ steps.update.outputs.pull-request-url }}
+  updated-files:
+    description: 'Comma-separated list of files that referenced the image.'
+    value: ${{ steps.update.outputs.updated-files }}
+  image-ref:
+    description: 'The full image reference that was written to the apps-repo.'
+    value: ${{ steps.update.outputs.image-ref }}
+
+runs:
+  using: composite
+  steps:
+    - id: validate
+      name: Validate inputs
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        IDENTITY: ${{ inputs.identity }}
+        APPS_REPO: ${{ inputs.apps-repo }}
+      run: |
+        set -euo pipefail
+
+        if [[ -z "$TOKEN" && -z "$IDENTITY" ]]; then
+          echo "::error::Either 'identity' (Octo STS) or 'token' must be set"
+          exit 1
+        fi
+        if [[ ! "$APPS_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+          echo "::error::apps-repo must be in the form 'owner/repo', got '$APPS_REPO'"
+          exit 1
+        fi
+
+    - id: octo-sts
+      name: Get a token for the apps-repo (Octo STS)
+      if: inputs.token == ''
+      uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+      with:
+        scope: ${{ inputs.apps-repo }}
+        identity: ${{ inputs.identity }}
+
+    - id: update
+      name: Update image in apps-repo
+      shell: bash
+      env:
+        GIT_AUTH_TOKEN: ${{ inputs.token || steps.octo-sts.outputs.token }}
+        APPS_REPO_SLUG: ${{ inputs.apps-repo }}
+        APPS_REPO_URL: ${{ github.server_url }}/${{ inputs.apps-repo }}.git
+        APPS_REPO_BRANCH: ${{ inputs.branch }}
+        MODE: ${{ inputs.mode }}
+        FILES: ${{ inputs.files }}
+        IMAGE_NAME: ${{ inputs.image }}
+        IMAGE_TAG: ${{ inputs.tag }}
+        IMAGE_DIGEST: ${{ inputs.digest }}
+        COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        COMMIT_USER_NAME: ${{ inputs.commit-user-name }}
+        COMMIT_USER_EMAIL: ${{ inputs.commit-user-email }}
+        PR_BRANCH: ${{ inputs.pr-branch }}
+        FAIL_ON_NO_MATCH: ${{ inputs.fail-on-no-match }}
+        WORK_DIR: ${{ runner.temp }}/apps-repo
+      run: ${{ github.action_path }}/update.sh
