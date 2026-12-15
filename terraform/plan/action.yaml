@@ -125,7 +125,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
 
-    - uses: actions/github-script@v9
+    - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       name: Add PR comment
       if: always() && (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && inputs.comment_on_pr == 'true'
       env:
