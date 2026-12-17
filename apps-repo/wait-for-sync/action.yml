@@ -1,0 +1,126 @@
+name: 'Wait for Argo CD sync'
+description: |
+  Waits for an Argo CD Application to be Synced and Healthy (on the expected
+  commit), so the workflow can safely continue to the next environment.
+
+  The action polls the Argo CD REST API with an API token. If Argo CD is only
+  reachable over Tailscale, pass `tailscale-oauth-client-id` and
+  `tailscale-oauth-secret` (e.g. the organisation secrets) and the action
+  connects the runner to the tailnet first. The action fails if the app becomes
+  Degraded, the sync fails, or the timeout is reached.
+
+inputs:
+  argocd-url:
+    description: |
+      Base URL of the Argo CD server, e.g. `https://argocd.example.no`.
+    required: true
+  app-name:
+    description: 'Name of the Argo CD Application to wait for.'
+    required: true
+  token:
+    description: |
+      Argo CD API token (bearer token) with `get` permission on the application.
+      Store it as a secret.
+    required: true
+  expected-revision:
+    description: |
+      Commit SHA in the apps-repo that the application must be synced to, e.g.
+      the `commit-sha` output of `apps-repo/update-image` (`mode: push`). Full
+      SHA or at least 7 characters. If empty, the revision is not checked and a
+      warning is logged.
+    required: false
+    default: ''
+  project:
+    description: 'Argo CD project of the application (optional).'
+    required: false
+    default: ''
+  app-namespace:
+    description: 'Namespace of the Application resource (optional).'
+    required: false
+    default: ''
+  timeout:
+    description: 'Maximum time to wait, in seconds.'
+    required: false
+    default: '600'
+  interval:
+    description: 'Time between polls, in seconds.'
+    required: false
+    default: '10'
+  fail-on-degraded:
+    description: |
+      If `'true'` (default) the action fails immediately when the application
+      is Degraded or the sync operation failed. If `'false'` it keeps waiting
+      until the timeout.
+    required: false
+    default: 'true'
+  tailscale-oauth-client-id:
+    description: |
+      Tailscale OAuth client id. When set, the runner connects to Tailscale
+      before Argo CD is contacted. Requires `tailscale-oauth-secret`.
+    required: false
+    default: ''
+  tailscale-oauth-secret:
+    description: 'Tailscale OAuth client secret.'
+    required: false
+    default: ''
+  tailscale-tags:
+    description: |
+      Tailscale tag(s) the runner node gets, comma-separated. Must be allowed
+      for the OAuth client in the Tailscale ACLs.
+    required: false
+    default: 'tag:github-runner'
+
+outputs:
+  sync-status:
+    description: 'Last observed sync status, e.g. `Synced` or `OutOfSync`.'
+    value: ${{ steps.wait.outputs.sync-status }}
+  health-status:
+    description: 'Last observed health status, e.g. `Healthy` or `Progressing`.'
+    value: ${{ steps.wait.outputs.health-status }}
+  revision:
+    description: 'Last observed synced revision (commit SHA).'
+    value: ${{ steps.wait.outputs.revision }}
+  elapsed-seconds:
+    description: 'How long the action waited, in seconds.'
+    value: ${{ steps.wait.outputs.elapsed-seconds }}
+
+runs:
+  using: composite
+  steps:
+    - id: validate
+      name: Validate inputs
+      shell: bash
+      env:
+        TS_CLIENT_ID: ${{ inputs.tailscale-oauth-client-id }}
+        TS_SECRET: ${{ inputs.tailscale-oauth-secret }}
+      run: |
+        set -euo pipefail
+
+        if [[ -n "$TS_CLIENT_ID" && -z "$TS_SECRET" ]] || [[ -z "$TS_CLIENT_ID" && -n "$TS_SECRET" ]]; then
+          echo "::error::'tailscale-oauth-client-id' and 'tailscale-oauth-secret' must be set together"
+          exit 1
+        fi
+
+    - id: tailscale
+      name: Connect to Tailscale
+      if: inputs.tailscale-oauth-client-id != ''
+      uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+      with:
+        oauth-client-id: ${{ inputs.tailscale-oauth-client-id }}
+        oauth-secret: ${{ inputs.tailscale-oauth-secret }}
+        tags: ${{ inputs.tailscale-tags }}
+
+    - id: wait
+      name: Wait for Argo CD application
+      shell: bash
+      env:
+        ARGOCD_URL: ${{ inputs.argocd-url }}
+        APP_NAME: ${{ inputs.app-name }}
+        ARGOCD_AUTH_TOKEN: ${{ inputs.token }}
+        EXPECTED_REVISION: ${{ inputs.expected-revision }}
+        PROJECT: ${{ inputs.project }}
+        APP_NAMESPACE: ${{ inputs.app-namespace }}
+        TIMEOUT: ${{ inputs.timeout }}
+        INTERVAL: ${{ inputs.interval }}
+        FAIL_ON_DEGRADED: ${{ inputs.fail-on-degraded }}
+      run: ${{ github.action_path }}/wait.sh
