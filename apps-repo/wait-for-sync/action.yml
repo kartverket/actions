@@ -3,7 +3,11 @@ description: |
   Waits for an Argo CD Application to be Synced and Healthy (on the expected
   commit), so the workflow can safely continue to the next environment.
 
-  The action polls the Argo CD REST API with an API token. If Argo CD is only
+  The action authenticates without any stored Argo CD secret: the job's GitHub
+  OIDC token is exchanged with Argo CD's bundled Dex (`/api/dex/token`) for a
+  short-lived token, which is used to poll the Argo CD REST API. The calling
+  job needs `permissions: id-token: write`, and Dex/RBAC in Argo CD must trust
+  the GitHub OIDC issuer (see the README). If Argo CD is only
   reachable over Tailscale, pass `tailscale-oauth-client-id` and
   `tailscale-oauth-secret` (e.g. the organisation secrets) and the action
   connects the runner to the tailnet first. The action fails if the app becomes
@@ -17,11 +21,16 @@ inputs:
   app-name:
     description: 'Name of the Argo CD Application to wait for.'
     required: true
-  token:
+  oidc-audience:
     description: |
-      Argo CD API token (bearer token) with `get` permission on the application.
-      Store it as a secret.
-    required: true
+      Audience requested for the GitHub OIDC token. Must equal `clientID` of the
+      GitHub Actions connector in Argo CD's `dex.config`.
+    required: false
+    default: 'argocd-github-actions'
+  dex-connector-id:
+    description: 'Id of the Dex connector in Argo CD that trusts GitHub Actions OIDC tokens.'
+    required: false
+    default: 'github-actions'
   expected-revision:
     description: |
       Commit SHA in the apps-repo that the application must be synced to, e.g.
@@ -96,6 +105,10 @@ runs:
       run: |
         set -euo pipefail
 
+        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]]; then
+          echo "::error::No GitHub OIDC token available. Add 'permissions: id-token: write' to the calling job."
+          exit 1
+        fi
         if [[ -n "$TS_CLIENT_ID" && -z "$TS_SECRET" ]] || [[ -z "$TS_CLIENT_ID" && -n "$TS_SECRET" ]]; then
           echo "::error::'tailscale-oauth-client-id' and 'tailscale-oauth-secret' must be set together"
           exit 1
@@ -116,7 +129,8 @@ runs:
       env:
         ARGOCD_URL: ${{ inputs.argocd-url }}
         APP_NAME: ${{ inputs.app-name }}
-        ARGOCD_AUTH_TOKEN: ${{ inputs.token }}
+        OIDC_AUDIENCE: ${{ inputs.oidc-audience }}
+        DEX_CONNECTOR_ID: ${{ inputs.dex-connector-id }}
         EXPECTED_REVISION: ${{ inputs.expected-revision }}
         PROJECT: ${{ inputs.project }}
         APP_NAMESPACE: ${{ inputs.app-namespace }}
