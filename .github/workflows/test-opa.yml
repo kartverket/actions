@@ -6,12 +6,14 @@ on:
     paths:
       - 'opa/**'
       - '.github/workflows/test-opa.yml'
+      - '.github/workflows/actions.lock'
   push:
     branches:
       - main
     paths:
       - 'opa/**'
       - '.github/workflows/test-opa.yml'
+      - '.github/workflows/actions.lock'
 
 permissions:
   contents: read
@@ -26,10 +28,10 @@ jobs:
     name: 'build-push: build only (push=false)'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: build
-        uses: ./opa/build-push
+        uses: $/opa/build-push
         with:
           path: opa/build-push/testdata/policies
           push: 'false'
@@ -81,10 +83,10 @@ jobs:
     name: 'build-push: fails when path missing'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: build
-        uses: ./opa/build-push
+        uses: $/opa/build-push
         continue-on-error: true
         with:
           path: opa/build-push/testdata/does-not-exist
@@ -105,10 +107,10 @@ jobs:
     name: 'lint: clean policies pass'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: lint
-        uses: ./opa/lint
+        uses: $/opa/lint
         with:
           path: opa/lint/testdata/clean
           # Skip Code Scanning upload in CI — this workflow only verifies the
@@ -143,10 +145,10 @@ jobs:
     name: 'lint: clean_with_data with Regal config pass'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: lint
-        uses: ./opa/lint
+        uses: $/opa/lint
         with:
           path: opa/lint/testdata/clean_with_data
           # Skip Code Scanning upload in CI — this workflow only verifies the
@@ -183,10 +185,10 @@ jobs:
     name: 'lint: clean_with_data without Regal config failure'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: lint
-        uses: ./opa/lint
+        uses: $/opa/lint
         continue-on-error: true
         with:
           path: opa/lint/testdata/clean_with_data
@@ -223,10 +225,10 @@ jobs:
     name: 'lint: violations cause failure'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: lint
-        uses: ./opa/lint
+        uses: $/opa/lint
         continue-on-error: true
         with:
           path: opa/lint/testdata/violations
@@ -260,10 +262,10 @@ jobs:
     name: 'test: passing tests succeed'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: test
-        uses: ./opa/test
+        uses: $/opa/test
         with:
           path: opa/test/testdata/passing
 
@@ -299,10 +301,10 @@ jobs:
     name: 'test: failing tests cause failure'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: test
-        uses: ./opa/test
+        uses: $/opa/test
         continue-on-error: true
         with:
           path: opa/test/testdata/failing
@@ -337,10 +339,10 @@ jobs:
     name: 'check: missing schemas succeeds'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: check
-        uses: ./opa/check
+        uses: $/opa/check
         with:
           path: opa/check/testdata
 
@@ -365,10 +367,10 @@ jobs:
     name: 'check: including schemas fails'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - id: check
-        uses: ./opa/check
+        uses: $/opa/check
         continue-on-error: true
         with:
           path: opa/check/testdata
