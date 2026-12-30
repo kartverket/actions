@@ -5,10 +5,10 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/test-opa.yml':
         - 'actions/checkout@v7.0.1'
-        - 'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934'
+        - 'github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         - 'open-policy-agent/setup-opa@b2b258e089860efaadaaf71bf6e3aecb4a3eeff1'
         - 'open-policy-agent/setup-regal@761188c3b435761fa254beca508a44875619648f'
-        - 'oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128'
+        - 'oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965'
     '.github/workflows/test-update-image.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -17,9 +17,9 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934':
-        ref: 'v4.39.5'
-        commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
+    'github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c':
+        ref: 'v4.39.7'
+        commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         owner_id: 9919
         repo_id: 259445878
     'open-policy-agent/setup-opa@b2b258e089860efaadaaf71bf6e3aecb4a3eeff1':
@@ -32,8 +32,8 @@ dependencies:
         commit: 'sha1-761188c3b435761fa254beca508a44875619648f'
         owner_id: 16468693
         repo_id: 668633487
-    'oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128':
-        ref: 'v2.0.4'
-        commit: 'sha1-ac735097e22fe643015b0d19645f7c9a69942128'
+    'oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965':
+        ref: 'v2.0.5'
+        commit: 'sha1-7aaaa39a92a58d993bf61fb110ec1fe52ce4b965'
         owner_id: 81890686
         repo_id: 590286646
